@@ -62,3 +62,43 @@ class DiscoveryTests(WorkshopCase):
         self.assertFalse(proof["recorded"][0]["available"])
         with self.assertRaisesRegex(BusinessError,"search terms"):
             self.query("! !")
+
+    def test_continuation_fills_pages_from_the_first_candidate_order(self):
+        first=self.query("spur tooth pinion saw",limit=1)
+        self.assertTrue(first["has_more"])
+        second=self.call("search-more",{"search":first["search"],"page":2},"viewer")
+        third=self.call("search-more",{"search":first["search"],"page":3},"viewer")
+        self.assertEqual([row["serial"] for row in second["matches"]],["GEAR-MILL"])
+        self.assertTrue(second["has_more"])
+        self.assertEqual([row["serial"] for row in third["matches"]],["GEAR-FAN"])
+        self.assertFalse(third["has_more"])
+
+    def test_continuation_skips_duplicates_and_newly_unusable_specimens(self):
+        first=self.query("spur tooth pinion saw",limit=1)
+        self.assertEqual(first["matches"][0]["serial"],"GEAR-SAW")
+        self.preserve("isolated")
+        second=self.call("search-more",{"search":first["search"],"page":2},"viewer")
+        self.assertEqual([row["serial"] for row in second["matches"]],["GEAR-FAN"])
+        self.assertNotEqual(first["matches"][0]["entry"],second["matches"][0]["entry"])
+
+    def test_continuation_refuses_out_of_order_and_superseded_pages(self):
+        first=self.query("spur tooth pinion saw",limit=1)
+        with self.assertRaisesRegex(BusinessError,"fixed order"):
+            self.call("search-more",{"search":first["search"],"page":3},"viewer")
+        self.draft_edition()
+        self.grade()
+        self.activate()
+        with self.assertRaisesRegex(BusinessError,"superseded"):
+            self.call("search-more",{"search":first["search"],"page":2},"viewer")
+        opened=self.query("spur tooth pinion saw",limit=1)
+        with self.assertRaisesRegex(BusinessError,"fixed order"):
+            self.call("search-more",{"search":opened["search"],"page":4},"viewer")
+
+    def test_continuation_replays_the_first_issued_page(self):
+        first=self.query("spur tooth pinion saw",limit=1)
+        chosen=self.call("search-more",{"search":first["search"],"page":2},"viewer",key="page-two")
+        again=self.call("search-more",{"search":first["search"],"page":2},"viewer",key="page-two")
+        self.assertEqual(chosen,again)
+        self.assertEqual([row["serial"] for row in again["matches"]],
+                         [row["serial"] for row in chosen["matches"]])
+

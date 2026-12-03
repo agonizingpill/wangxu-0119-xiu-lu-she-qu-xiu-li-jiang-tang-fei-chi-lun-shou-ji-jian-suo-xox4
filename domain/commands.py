@@ -24,6 +24,7 @@ OPERATIONS={
     "edition-report":(editions.report,DESK),
     "edition-impacts":(editions.impacts,DESK),
     "search":(discovery.search,ALL),
+    "search-more":(discovery.continuation,ALL),
     "search-receipt":(discovery.receipt,ALL),
     "kit-assemble":(lessons.assemble,DESK),
     "kit-inspect":(lessons.inspect,DESK),
